@@ -15,4 +15,9 @@ public interface ActivityRepository extends JpaRepository<ActivityEntry, Long> {
     long countByStaffId(Long staffId);
 
     Optional<ActivityEntry> findFirstByStaffIdOrderByIdDesc(Long staffId);
+
+    /** Failed logins, newest first. */
+    List<ActivityEntry> findTop300ByActionStartingWithOrderByIdDesc(String prefix);
+
+    long countByStaffIdAndActionStartingWith(Long staffId, String prefix);
 }

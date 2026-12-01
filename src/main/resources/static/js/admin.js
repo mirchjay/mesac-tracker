@@ -33,7 +33,7 @@
         reports: new Map(),       // matchId -> match report
         tagFor: null,             // { matchId, eventId, side }: the "Who scored?" row
         rosterOpen: null,         // { teamId, sportId, division } while the roster drawer is open
-        pred: null,               // raw numbers for the Predictions page
+        pred: null,               // raw numbers for the Fan Favorites page
         mineOnly: false,          // "My matches" filter
         flash: new Set(),
         drawerSubmit: null,
@@ -93,7 +93,7 @@
             S.me = null;
             closeDrawer();
             if (S.view === 'staff') location.hash = '#/day';
-            queueRender();
+            reloadForViewer();
         }
         if (!res.ok) throw new Error((data && data.error) || `Something went wrong (${res.status}).`);
         return data;
@@ -760,7 +760,7 @@
         });
         return `
             <div class="head">
-                <div><h1>Records</h1><p>Conference bests.${admin ? '' : ' Log in to add or edit records.'}</p></div>
+                <div><h1>Records</h1><p>Conference bests.${admin ? '' : ' Record holders are shown by initials to protect their privacy. Log in to add or edit records.'}</p></div>
                 ${admin ? '<div class="head-actions"><button class="btn dark" data-action="new-record">Add record</button></div>' : ''}
             </div>
             ${groups.length ? groups.map((g) => `
@@ -848,7 +848,7 @@
                         <small class="muted">One player per line: number (optional), name, then a comma and a position (optional).</small>
                         <button class="btn" type="submit">Add all</button>
                     </form>
-                </details>` : '<p class="muted" style="font-size:var(--t-sm)">Coaches and admins can log in to edit rosters.</p>'}
+                </details>` : '<p class="muted" style="font-size:var(--t-sm)">Students are shown by initials to protect their privacy. Coaches and admins can log in to see full names and edit rosters.</p>'}
             </div>
             ${edit && list.length ? `<footer><button type="button" class="btn danger" data-action="clear-roster" style="margin-right:auto">Clear roster</button><button type="button" class="btn quiet" data-action="close-drawer">Done</button></footer>` : ''}`;
     }
@@ -1003,7 +1003,7 @@
                     </tr>`;
                 }).join('')}</tbody>
             </table></div>`;
-        return `<h2 class="sub">Top scorers</h2>${body}`;
+        return `<h2 class="sub">Top scorers</h2>${body}${canEdit() ? '' : '<p class="muted privacy-note">Students are shown by initials to protect their privacy.</p>'}`;
     }
 
     // ============================================================ predictions
@@ -1129,11 +1129,11 @@
     }
 
     function viewPredictions() {
-        if (!S.pred) return '<div class="head"><div><h1>Predictions</h1><p>Loading the picks…</p></div></div>';
+        if (!S.pred) return '<div class="head"><div><h1>Fan Favorites</h1><p>Loading the picks…</p></div></div>';
         const st = predictionStats();
         const head = `
             <div class="head">
-                <div><h1>Predictions</h1><p>What fans picked with "Who will win?", and how it turned out. Picks close when a match starts. Draws don't count toward accuracy.</p></div>
+                <div><h1>Fan Favorites</h1><p>Which teams fans are backing with "Who will win?", and how it turned out. Picks close when a match starts. Draws don't count toward accuracy.</p></div>
             </div>`;
         if (!st.rows.length) {
             return `${head}<div class="empty"><div><strong>No picks yet.</strong>Open an upcoming match on the Day line and pick who you think will win.</div><button class="btn" data-action="goto-upcoming">Find an upcoming match</button></div>`;
@@ -1602,7 +1602,7 @@
         closeModal();
         closeDrawer();
         if (S.view === 'staff') location.hash = '#/day';
-        render();
+        await reloadForViewer();
         toast('Logged out. You are in the User view.');
     }
 
@@ -1619,7 +1619,7 @@
         if (list) { S.staff = list; if (S.view === 'staff') renderView(); }
     }
     async function loadActivity() {
-        const q = S.activityFor === 'all' ? '' : `?staffId=${encodeURIComponent(S.activityFor)}`;
+        const q = S.activityFor === 'all' ? '' : S.activityFor === 'failed' ? '?failed=true' : `?staffId=${encodeURIComponent(S.activityFor)}`;
         const list = await attempt(() => api('GET', `/api/activity${q}`));
         if (list) { S.activity = list; if (S.view === 'staff') renderView(); }
     }
@@ -1638,10 +1638,11 @@
         if (!isAdminAccount()) return '<div class="empty"><div><strong>Admins only.</strong>Log in with an admin account to manage staff.</div></div>';
         const staff = S.staff;
         const act = S.activity;
-        const who = S.activityFor === 'all' ? null : byId(staff || [], S.activityFor);
+        const failedView = S.activityFor === 'failed';
+        const who = S.activityFor === 'all' || failedView ? null : byId(staff || [], S.activityFor);
         const accounts = staff === null ? '<p class="muted">Loading accounts…</p>' : `
             <div class="table-wrap"><table class="grid staff-table">
-                <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>School</th><th>Status</th><th>Last login</th><th class="num">Actions</th><th></th></tr></thead>
+                <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>School</th><th>Status</th><th>Last login</th><th class="num">Actions</th><th class="num">Failed logins</th><th></th></tr></thead>
                 <tbody>${staff.map((a) => `
                     <tr class="${a.active ? '' : 'off'}">
                         <td><b>${esc(a.name)}</b>${S.me.id === a.id ? ' <span class="muted">(you)</span>' : ''}</td>
@@ -1651,6 +1652,7 @@
                         <td>${a.active ? 'Active' : '<span class="bad-text">Turned off</span>'}</td>
                         <td>${esc(fmtWhen(a.lastLoginAt))}</td>
                         <td class="num">${a.actions}</td>
+                        <td class="num">${a.failedLogins ? `<span class="bad-text">${a.failedLogins}</span>` : '0'}</td>
                         <td class="row-acts">
                             <button class="btn sm ${S.activityFor === String(a.id) ? 'dark' : ''}" data-action="staff-filter" data-v="${a.id}">Activity</button>
                             <button class="btn sm quiet" data-action="edit-staff" data-id="${a.id}">Edit</button>
@@ -1660,12 +1662,12 @@
             </table></div>`;
         const feed = act === null ? '<p class="muted">Loading activity…</p>' : act.length ? `
             <ul class="list activity">${act.map((e) => `
-                <li>
+                <li class="${String(e.action).startsWith('Failed login') ? 'failed' : ''}">
                     <div class="time">${esc(fmtTime(e.createdAt))}<small>${esc(fmtRel(toDate(e.createdAt)))}</small></div>
                     <div class="what"><b>${esc(e.staffName || 'Unknown')}</b> ${esc(e.action)}</div>
                     <div class="acts">${e.matchId && byId(S.matches, e.matchId) ? `<button class="btn sm quiet" data-action="goto" data-id="${e.matchId}">Open match</button>` : ''}</div>
                 </li>`).join('')}</ul>`
-            : `<div class="empty"><div><strong>Nothing yet.</strong>${who ? `${esc(who.name)} hasn't done anything yet.` : 'Actions show up here as soon as someone logs in and makes a change.'}</div></div>`;
+            : `<div class="empty"><div><strong>Nothing yet.</strong>${failedView ? 'No failed logins so far.' : who ? `${esc(who.name)} hasn't done anything yet.` : 'Actions show up here as soon as someone logs in and makes a change.'}</div></div>`;
         return `
             <div class="head">
                 <div><h1>Staff</h1><p>Coach and admin logins, and a log of everything each person has done.</p></div>
@@ -1676,8 +1678,9 @@
             </div>
             ${accounts}
             <div class="sub-row">
-                <h2 class="sub">Activity: ${who ? esc(who.name) : 'everyone'}</h2>
-                ${who ? '<button class="btn sm quiet" data-action="staff-filter" data-v="all">Show everyone</button>' : ''}
+                <h2 class="sub">${failedView ? 'Failed logins' : `Activity: ${who ? esc(who.name) : 'everyone'}`}</h2>
+                ${who || failedView ? '<button class="btn sm quiet" data-action="staff-filter" data-v="all">Show everyone</button>' : ''}
+                ${failedView ? '' : '<button class="btn sm" data-action="staff-filter" data-v="failed">Failed logins only</button>'}
             </div>
             ${feed}`;
     }
@@ -1837,8 +1840,26 @@
         queueRender();
     }
 
+    /**
+     * After logging in or out, fetch everything again and reopen the live connection.
+     * The server only sends students' full names to coaches and admins, so the data on screen must
+     * be reloaded as the new viewer: full names after logging in, initials after logging out.
+     */
+    async function reloadForViewer() {
+        S.sel = null;
+        S.dockEvents = [];
+        S.tagFor = null;
+        await bootstrap();
+        connectLive();
+        if (S.view === 'standings') { S.standings.rows = null; S.standings.scorers = null; loadStandings(); }
+        if (S.view === 'predictions') loadPredictions();
+        render();
+    }
+
     function connectLive() {
+        if (S.es) S.es.close();
         const es = new EventSource('/api/stream');
+        S.es = es;
         es.addEventListener('open', async () => {
             const wasLost = S.everConnected && !S.connected;
             S.connected = true;
@@ -2056,7 +2077,7 @@
             if (me) {
                 S.me = me;
                 closeModal();
-                render();
+                await reloadForViewer();
                 toast(`Signed in as ${me.name}. Every tool is on${me.role === 'ADMIN' ? ', and Staff is in the menu' : ''}.`);
             }
         } else if (kind === 'password') {

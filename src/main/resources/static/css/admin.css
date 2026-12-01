@@ -503,3 +503,7 @@ table.grid.compact th, table.grid.compact td { padding: 10px 8px; }
 .brand-logo { max-width: 160px; object-fit: contain; }
 table.grid td { vertical-align: middle; }
 table.grid td > span[style*="inline-flex"] { vertical-align: middle; }
+
+/* failed logins + privacy note */
+.list.activity li.failed .what { color: var(--bad); }
+.privacy-note { font-size: var(--t-xs); margin-top: 8px; }

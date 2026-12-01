@@ -20,10 +20,13 @@ public final class Views {
     /** An account on the Staff page, with how much they've done. */
     public record StaffView(Long id, String name, String username, String role, boolean active,
                             java.time.LocalDateTime createdAt, java.time.LocalDateTime lastLoginAt,
-                            long actions, java.time.LocalDateTime lastActionAt, Long teamId) {}
+                            long actions, java.time.LocalDateTime lastActionAt, Long teamId,
+                            long failedLogins) {}
 
     /** One line of the top scorers table. */
-    public record ScorerView(Long playerId, String name, Integer number, Long teamId, int points, int scores, int matches) {}
+    public record ScorerView(Long playerId,
+                             @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.mesac.web.StudentNameSerializer.class) String name,
+                             Integer number, Long teamId, int points, int scores, int matches) {}
 
     /** How many picks were made on one day. */
     public record DayCount(java.time.LocalDate day, int picks) {}

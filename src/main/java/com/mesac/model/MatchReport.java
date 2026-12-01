@@ -1,5 +1,8 @@
 package com.mesac.model;
 
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.mesac.web.StudentNameSerializer;
+import com.mesac.web.StudentTextSerializer;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
@@ -22,9 +25,11 @@ public class MatchReport {
 
     /** MVP name, kept even if the player is later removed from the roster. */
     @Column(name = "mvp_name", length = 60)
+    @JsonSerialize(using = StudentNameSerializer.class)   // initials for the public
     private String mvpName;
 
     @Column(length = 2000)
+    @JsonSerialize(using = StudentTextSerializer.class)   // students' full names become initials for the public
     private String summary;
 
     /** Who wrote it last. */
