@@ -1,5 +1,7 @@
 package com.mesac.model;
 
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.mesac.web.StudentNameSerializer;
 import jakarta.persistence.*;
 
 /**
@@ -25,6 +27,7 @@ public class ConferenceRecord {
     private String title;
 
     @Column(nullable = false)
+    @JsonSerialize(using = StudentNameSerializer.class)   // initials for the public
     private String holder;
 
     private String school;

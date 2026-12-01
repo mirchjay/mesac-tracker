@@ -1,5 +1,7 @@
 package com.mesac.model;
 
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.mesac.web.StudentNameSerializer;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
@@ -27,6 +29,7 @@ public class Player {
     private Division division;
 
     @Column(nullable = false, length = 60)
+    @JsonSerialize(using = StudentNameSerializer.class)   // initials for the public
     private String name;
 
     /** Jersey number (optional). */

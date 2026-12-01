@@ -1,5 +1,7 @@
 package com.mesac.model;
 
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.mesac.web.StudentNameSerializer;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
@@ -60,6 +62,7 @@ public class MatchEvent {
     private Long playerId;
 
     @Column(name = "player_name", length = 60)
+    @JsonSerialize(using = StudentNameSerializer.class)   // initials for the public
     private String playerName;
 
     /** True once this score change has been reversed with Undo. */

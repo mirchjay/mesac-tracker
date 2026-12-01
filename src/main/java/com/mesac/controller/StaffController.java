@@ -47,7 +47,9 @@ public class StaffController {
 
     /** Newest first. Pass staffId to see one person's actions. */
     @GetMapping("/activity")
-    public List<ActivityEntry> activity(@RequestParam(value = "staffId", required = false) Long staffId) {
+    public List<ActivityEntry> activity(@RequestParam(value = "staffId", required = false) Long staffId,
+                                        @RequestParam(value = "failed", required = false) Boolean failed) {
+        if (Boolean.TRUE.equals(failed)) return activity.failedLogins();
         return activity.recent(staffId);
     }
 }

@@ -18,6 +18,7 @@ public class StreamController {
 
     @GetMapping(value = "/api/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream() {
-        return live.subscribe();
+        // Logged-in coaches and admins get full student names; everyone else gets initials.
+        return live.subscribe(com.mesac.web.Actor.current() != null);
     }
 }

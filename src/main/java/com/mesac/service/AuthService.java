@@ -46,10 +46,18 @@ public class AuthService {
     public Me login(String username, String password, HttpServletRequest request) {
         String user = username == null ? "" : username.trim().toLowerCase();
         Staff account = staff.findByUsernameIgnoreCase(user).orElse(null);
-        if (account == null || !PasswordHasher.matches(password, account.getPasswordHash())) {
+        String from = " from " + clientAddress(request);
+        if (account == null) {
+            String shown = user.isEmpty() ? "(blank)" : "\"" + (user.length() > 40 ? user.substring(0, 40) + "…" : user) + "\"";
+            activity.recordFailedLogin(null, "Unknown", ActivityService.FAILED_LOGIN + ": no account called " + shown + from);
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Wrong username or password.");
+        }
+        if (!PasswordHasher.matches(password, account.getPasswordHash())) {
+            activity.recordFailedLogin(account.getId(), account.getName(), ActivityService.FAILED_LOGIN + ": wrong password" + from);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Wrong username or password.");
         }
         if (!account.isActive()) {
+            activity.recordFailedLogin(account.getId(), account.getName(), ActivityService.FAILED_LOGIN + ": account is turned off" + from);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "This account has been turned off. Ask an admin.");
         }
         // Fresh session id on every login (stops session-fixation tricks).
@@ -104,7 +112,8 @@ public class AuthService {
         return staff.findAllByOrderByRoleAscNameAsc().stream().map(s -> {
             LocalDateTime last = activityLog.findFirstByStaffIdOrderByIdDesc(s.getId()).map(ActivityEntry::getCreatedAt).orElse(null);
             return new StaffView(s.getId(), s.getName(), s.getUsername(), s.getRole().name(), s.isActive(),
-                    s.getCreatedAt(), s.getLastLoginAt(), activityLog.countByStaffId(s.getId()), last, s.getTeamId());
+                    s.getCreatedAt(), s.getLastLoginAt(), activityLog.countByStaffId(s.getId()), last, s.getTeamId(),
+                    activityLog.countByStaffIdAndActionStartingWith(s.getId(), ActivityService.FAILED_LOGIN));
         }).toList();
     }
 
@@ -184,7 +193,15 @@ public class AuthService {
 
     private StaffView view(Staff s) {
         return new StaffView(s.getId(), s.getName(), s.getUsername(), s.getRole().name(), s.isActive(),
-                s.getCreatedAt(), s.getLastLoginAt(), activityLog.countByStaffId(s.getId()), null, s.getTeamId());
+                s.getCreatedAt(), s.getLastLoginAt(), activityLog.countByStaffId(s.getId()), null, s.getTeamId(),
+                activityLog.countByStaffIdAndActionStartingWith(s.getId(), ActivityService.FAILED_LOGIN));
+    }
+
+    /** The visitor's address. On Render the real one is in X-Forwarded-For (Render sits in front of the app). */
+    private static String clientAddress(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        String ip = forwarded != null && !forwarded.isBlank() ? forwarded.split(",")[0].trim() : request.getRemoteAddr();
+        return ip == null || ip.isBlank() ? "an unknown address" : (ip.length() > 45 ? ip.substring(0, 45) : ip);
     }
 
     /** null is fine (no school); otherwise the team must exist. */
